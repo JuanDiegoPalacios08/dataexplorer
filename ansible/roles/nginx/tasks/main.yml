@@ -1,0 +1,211 @@
+---
+# Rol: nginx - Configuración del servidor web del grupo 1 DataExplorer
+
+- name: Instalación del servidor web Nginx
+  apt:
+    name: nginx
+    state: present
+    update_cache: yes
+
+- name: Asegurar que Nginx esté habilitado y ejecutándose
+  systemd:
+    name: nginx
+    state: started
+    enabled: yes
+
+- name: Configurar el sitio por defecto con stub_status
+  copy:
+    dest: /etc/nginx/sites-available/default
+    content: |
+      server {
+          listen 80 default_server;
+          listen [::]:80 default_server;
+          server_name _;
+          root /var/www/html;
+
+          index index.html;
+
+          location / {
+              try_files $uri $uri/ =404;
+          }
+
+          # Endpoint para métricas de tráfico (monitoreo Prometheus)
+          location /nginx_status {
+              stub_status on;
+              access_log off;
+              allow 127.0.0.1;
+              allow 192.168.56.0/24;
+              allow 172.16.0.0/12;      # Permite el acceso desde redes internas de Docker
+              deny all;
+          }
+      }
+  notify: Reiniciar Nginx
+
+- name: Crear página de bienvenida DataExplorer
+  copy:
+    dest: /var/www/html/index.html
+    content: |
+      <!DOCTYPE html>
+      <html lang="es">
+      <head>
+        <meta charset="UTF-8">
+        <title>DataExplorer - Grupo Daniel, Mauriel, Malcom, Sebastián y Diego</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700&display=swap" rel="stylesheet">
+        <style>
+          * {
+            box-sizing: border-box;
+          }
+          body {
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Poppins', sans-serif;
+            background: radial-gradient(circle at top, #3b82f6, #0f172a 60%, #020617);
+            color: #f9fafb;
+            overflow: hidden;
+          }
+          .grid {
+            position: fixed;
+            inset: 0;
+            background-image:
+              linear-gradient(#ffffff11 1px, transparent 1px),
+              linear-gradient(90deg, #ffffff11 1px, transparent 1px);
+            background-size: 40px 40px;
+            opacity: 0.25;
+            pointer-events: none;
+          }
+          .card {
+            position: relative;
+            padding: 3rem 3.5rem;
+            border-radius: 24px;
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(148, 163, 184, 0.5);
+            box-shadow:
+              0 0 40px rgba(59, 130, 246, 0.4),
+              0 0 80px rgba(56, 189, 248, 0.25);
+            backdrop-filter: blur(16px);
+            max-width: 780px;
+            width: 90%;
+          }
+          .badge {
+            display: inline-block;
+            padding: 0.35rem 0.9rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            background: linear-gradient(to right, #22c55e, #06b6d4);
+            color: #020617;
+            margin-bottom: 1rem;
+            font-weight: 600;
+          }
+          h1 {
+            margin: 0 0 0.75rem 0;
+            font-size: 2.6rem;
+            line-height: 1.1;
+          }
+          h1 span {
+            background: linear-gradient(to right, #38bdf8, #a855f7, #f97316);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+          }
+          p {
+            margin: 0.35rem 0;
+            color: #e5e7eb;
+          }
+          .group {
+            margin-top: 1.8rem;
+            padding-top: 1.4rem;
+            border-top: 1px solid rgba(148, 163, 184, 0.4);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.8rem 1.4rem;
+            font-size: 0.95rem;
+          }
+          .member-tag {
+            padding: 0.4rem 0.9rem;
+            border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.6);
+            background: radial-gradient(circle at top left, rgba(59, 130, 246, 0.4), transparent 55%);
+          }
+          .member-tag strong {
+            font-weight: 600;
+            color: #e5e7eb;
+          }
+          .member-tag span {
+            color: #9ca3af;
+            font-size: 0.8rem;
+          }
+          .status {
+            margin-top: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            font-size: 0.9rem;
+            color: #a5b4fc;
+          }
+          .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 999px;
+            background: #22c55e;
+            box-shadow: 0 0 12px #22c55e;
+          }
+          .footer-note {
+            margin-top: 0.75rem;
+            font-size: 0.8rem;
+            color: #9ca3af;
+          }
+          @media (max-width: 640px) {
+            .card {
+              padding: 2.2rem 1.8rem;
+            }
+            h1 {
+              font-size: 2rem;
+            }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="grid"></div>
+        <main class="card">
+          <div class="badge">Proyecto DataExplorer · Servidor Web</div>
+          <h1>
+            Bienvenidos al servidor del<br>
+            <span>Grupo Daniel · Mauriel · Malcom · Sergie · Diego</span>
+          </h1>
+          <p>Este entorno fue desplegado con Vagrant + Ansible y está siendo monitoreado con Prometheus y Grafana.</p>
+          <p>Use este servidor para las pruebas de carga y la exploración de métricas en el panel de monitoreo.</p>
+
+          <section class="group">
+            <div class="member-tag"><strong>Daniel</strong> <span>· Web & Nginx</span></div>
+            <div class="member-tag"><strong>Mauriel</strong> <span>· Infraestructura</span></div>
+            <div class="member-tag"><strong>Malcom</strong> <span>· Monitoreo</span></div>
+            <div class="member-tag"><strong>Sergie</strong> <span>· Automatización</span></div>
+            <div class="member-tag"><strong>Diego</strong> <span>· Pruebas de carga</span></div>
+          </section>
+
+          <div class="status">
+            <div class="status-dot"></div>
+            <div>Estado del servidor: en línea y sirviendo tráfico para DataExplorer.</div>
+          </div>
+          <div class="footer-note">
+            Accede al dashboard de métricas en la máquina de monitoreo para visualizar el comportamiento de este servidor.
+          </div>
+        </main>
+      </body>
+      </html>
+  notify: Reiniciar Nginx
+
+- name: Asegurar que el sitio por defecto esté habilitado
+  file:
+    src: /etc/nginx/sites-available/default
+    dest: /etc/nginx/sites-enabled/default
+    state: link
+  notify: Reiniciar Nginx
